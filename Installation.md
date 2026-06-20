@@ -3,6 +3,7 @@
 ## Requirements
 
 - **Minecraft server**: 1.20 – 1.21.11 (Fabric)
+- **Java**: **25** recommended for **1.21.9 – 1.21.11** (Common Economy API and current server practice); Java 21 for 1.20.5 – 1.21.8; Java 17 for 1.20 – 1.20.4
 - **Fabric Loader** and **Fabric API** (version matched to your MC version)
 - **Fabric Language Kotlin**
 - **Fabric Permissions API** (required at runtime)
@@ -13,7 +14,8 @@
 |-----------|---------|
 | [LuckPerms](https://luckperms.net/) | Permission management (recommended) |
 | MySQL + XConomy tables | Shared economy storage across plugins |
-| Placeholder API | Placeholders (built into the 1.21.9+ JAR only) |
+| Placeholder API | Placeholders (built into every version-group JAR; MC-matched API version) |
+| Common Economy API | Economy integration for other mods (built into every version-group JAR) |
 
 ## Download
 
@@ -101,9 +103,9 @@ The mod uses [Fabric Permissions API](https://github.com/lucko/fabric-permission
 
 See command-specific nodes in [Commands](./Commands.md).
 
-## Placeholder API (1.21.9+ JAR only)
+## Placeholder API
 
-Available placeholders when Placeholder API is installed:
+Placeholder API is bundled in every version-group JAR (no separate download). Available placeholders:
 
 - `%server-market:balance%`
 - `%server-market:balance_short%`
