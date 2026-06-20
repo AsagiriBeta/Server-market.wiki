@@ -2,7 +2,9 @@
 
 ## Prerequisites
 
-- **JDK 21** (Gradle toolchain; older MC groups may compile with `--release 17` bytecode)
+- **JDK 25** — build/run latest group `1_21_11` (MC 1.21.9–1.21.11; production servers commonly use Java 25)
+- **JDK 21** — sufficient for groups `1_20_6` through `1_21_8`
+- **JDK 17** — legacy group `1_20_4` (`--release 17` bytecode)
 - Git
 
 Use the Gradle wrapper: `./gradlew`
@@ -63,6 +65,23 @@ First run:
 
 Console commands omit the leading `/`, e.g. `svm admin remove Player123 50`.
 
+### Headless player testing (Minecraft Console Client)
+
+For low-resource integration testing without a GUI client:
+
+```bash
+# Terminal 1 — dev server
+./gradlew runServer
+
+# Terminal 2 — console client (offline server)
+curl -fsSL https://mccteam.github.io/install.sh | sh   # downloads ./MinecraftClient
+./MinecraftClient TestPlayer - localhost:25565
+# then type commands, e.g. /svm balance
+```
+
+Set `online-mode=false` in `run/server.properties` for offline mode.
+
+
 Storage defaults to SQLite at `run/market.db`.
 
 ## Local dev client (optional)
@@ -87,27 +106,43 @@ Manual trigger: **Actions → Build and Release → Run workflow**.
 
 Entry: `asagiribeta.serverMarket.api.ServerMarketApiProvider`
 
+Market-specific integration only (does **not** duplicate Common Economy):
+
 ```kotlin
 val api = ServerMarketApiProvider.get() ?: return
-api.getBalance(uuid)
-api.hasEnough(uuid, amount)
-api.transfer(from, to, amount, reason = "my-mod")
+api.getParcelCount(uuid)
 api.getHistory(uuid, page = 1)
-api.format(1234.5)
 api.openMenu(player)
 ```
 
-Methods: `getBalance`, `hasEnough`, `getParcelCount`, `addBalance`, `withdraw`, `setBalance`, `transfer`, `getTopBalances`, `getHistory`, `format`, `openMenu`, `getModVersion`.
+Methods: `getParcelCount`, `getHistory`, `openMenu`, `getModVersion`.
 
-### EconomyProvider (Vault-style)
+For balance read/write/transfer/format, use **Common Economy API** below.
 
-Entry: `asagiribeta.serverMarket.api.economy.EconomyProviderRegistry`
+### Common Economy API (Patbox)
+
+Each version-group JAR bundles a **MC- and Java-matched** [Common Economy API](https://github.com/Patbox/common-economy-api) build (JIJ). Other mods should use:
+
+| JAR suffix | Bundled API | Money type | Java |
+|------------|-------------|------------|------|
+| `1_20_4` | 1.1.1 | `long` minor units | 17 |
+| `1_20_6` – `1_21_8` | 1.2.1 | `long` minor units | 21 |
+| `1_21_11` | 2.0.0 | `BigInteger` minor units | 25 |
 
 ```kotlin
-val eco = EconomyProviderRegistry.get() ?: return
-eco.withdraw(uuid, 100.0, "shop_rent")
-eco.format(500.0)
+val account = CommonEconomy.getAccount(player, Identifier.of("server-market", player.uuidAsString))
+account?.balance() // minor units (scale 2)
 ```
+
+Provider id: `server-market`, currency id: `server-market:coin`.
+
+### Placeholder API
+
+All version-group JARs bundle a MC-matched Placeholder API. Registered placeholders:
+
+- `%server-market:balance%`, `%server-market:balance_short%`
+- `%server-market:parcel_count%`, `%server-market:player_name%`
+- `%server-market:top_name:<1-10>%`, `%server-market:top_balance:<1-10>%`, `%server-market:top_balance_short:<1-10>%`
 
 ### Events
 
@@ -124,9 +159,14 @@ ServerMarketEvents.POST_PURCHASE.register { buyer, itemId, qty, cost, success ->
 
 ## Architecture notes
 
-- **EconomyService** — single entry point for balance mutations, history, and events
+- **Common Economy API** — standard balance integration for other mods (`server-market` provider)
+- **ServerMarketApi** — parcels, transaction history, GUI only
+- **EconomyService** — internal single entry point for balance mutations, history, and events
 - **Database** — single-thread executor; use `database.supplyAsync { }` for async DB work
 - **MarketService** — purchase/sell logic; applies market tax when configured
+- **MarketOverviewService** — sell/buy order snapshot shown when listing items (Stonks-inspired)
+- **CommonEconomyBridge** — reflection-based Common Economy registration (v1 `long` / v2 `BigInteger`, Yarn/Mojang mapping safe)
+- **PlaceholderIntegration** — shared placeholder registrations in `src/common` (JIJ per version group)
 - **PlayerLookupService** — offline player name ↔ UUID resolution via balance table
 
 ## Related files
